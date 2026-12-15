@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="NT106.R14.1-Lab06-Nhom4.csproj" />
+  <Project Path="tests/NT106.R14.1-Lab06-Nhom4.Tests/NT106.R14.1-Lab06-Nhom4.Tests.csproj" />
 </Solution>
