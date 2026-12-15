@@ -13,8 +13,16 @@ this file records the implementation.
   - `Form1.cs`, `Form1.Designer.cs`, and `Form1.resx` are the default empty
     form.
   - `NT106.R14.1-Lab06-Nhom4.slnx` is the solution file.
-- No inventory feature, local persistent store, TCP protocol, sync engine,
-  server, database, or test project exists yet.
+- `Shared/` (`net10.0` class library): protocol message records, the
+  newline-delimited JSON codec (`WireCodec`), and `FrameReader`/`FrameWriter`.
+  Referenced by the client and the server.
+- `Server/` (`net10.0` console): TCP server on `0.0.0.0:9000`, SQLite database
+  (`Products`, `Transactions`, `ConflictLog`), idempotent delta stock updates,
+  version-checked renames, and broadcasts. See `docs/server.md`.
+- The root client csproj excludes `Server/**` and `Shared/**` from its own
+  compile items and references `Shared/Shared.csproj`.
+- No inventory UI, local persistent store, sync engine, or test project exists
+  yet.
 - `.editorconfig` sets UTF-8, CRLF line endings, C# formatting, and 2-space
   indentation for project and solution files.
 - `.gitignore` excludes PDFs, Visual Studio build output, and local Graphify
