@@ -26,7 +26,6 @@ partial class FormMain
         lstLog = new ListBox();
         lblLogTitle = new Label();
         pnlActions = new Panel();
-        btnAddItem = new Button();
         btnRename = new Button();
         btnRestock = new Button();
         btnSell = new Button();
@@ -126,7 +125,6 @@ partial class FormMain
         // pnlActions
         //
         pnlActions.BackColor = SystemColors.Control;
-        pnlActions.Controls.Add(btnAddItem);
         pnlActions.Controls.Add(btnRename);
         pnlActions.Controls.Add(btnRestock);
         pnlActions.Controls.Add(btnSell);
@@ -189,17 +187,6 @@ partial class FormMain
         btnRename.Text = "Đổi tên";
         btnRename.UseVisualStyleBackColor = true;
         btnRename.Click += btnRename_Click;
-        //
-        // btnAddItem
-        //
-        btnAddItem.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-        btnAddItem.Location = new Point(712, 12);
-        btnAddItem.Name = "btnAddItem";
-        btnAddItem.Size = new Size(156, 32);
-        btnAddItem.TabIndex = 5;
-        btnAddItem.Text = "+ Thêm mặt hàng";
-        btnAddItem.UseVisualStyleBackColor = true;
-        btnAddItem.Click += btnAddItem_Click;
         //
         // dgvInventory
         //
@@ -293,7 +280,6 @@ partial class FormMain
     private Button btnSell;
     private Button btnRestock;
     private Button btnRename;
-    private Button btnAddItem;
     private Panel pnlLog;
     private Label lblLogTitle;
     private ListBox lstLog;

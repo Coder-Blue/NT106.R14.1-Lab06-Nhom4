@@ -130,15 +130,6 @@ public partial class FormMain : Form
         }
     }
 
-    private async void btnAddItem_Click(object? sender, EventArgs e)
-    {
-        using var dialog = new FormAddItem();
-        if (dialog.ShowDialog(this) == DialogResult.OK)
-        {
-            await AddNewItemAsync(dialog.Sku, dialog.ItemName, dialog.InitialQuantity);
-        }
-    }
-
     internal Task SellSelectedAsync()
     {
         int quantity = (int)numQuantity.Value;
@@ -183,21 +174,6 @@ public partial class FormMain : Form
             string suffix = _inventoryService.IsOnline ? "đã gửi yêu cầu đổi tên" : "đã lưu vào hàng chờ ngoại tuyến";
             AppendLog($"Đổi tên {selected.Sku}: \"{selected.Name}\" -> \"{newName}\" (v{selected.Version}) - {suffix}.");
         }, "Không thể đổi tên mặt hàng");
-    }
-
-    internal async Task AddNewItemAsync(string sku, string name, int initialQuantity)
-    {
-        if (_inventoryService is null)
-        {
-            return;
-        }
-
-        await ExecuteServiceActionAsync(async () =>
-        {
-            await _inventoryService.AddItemAsync(sku, name, initialQuantity);
-            string suffix = _inventoryService.IsOnline ? "đã gửi đồng bộ" : "đã lưu vào hàng chờ ngoại tuyến";
-            AppendLog($"Thêm mặt hàng mới {sku} - \"{name}\" (tồn ban đầu: {initialQuantity}) - {suffix}.");
-        }, "Không thể thêm mặt hàng mới");
     }
 
     private async Task ExecuteServiceActionAsync(Func<Task> action, string errorTitle)

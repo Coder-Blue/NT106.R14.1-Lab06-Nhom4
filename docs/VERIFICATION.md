@@ -1,7 +1,6 @@
 # Verification record
 
-Date: 2026-12-15. Integrated branch: `fix/ui-integration` (F2 main + F1 PR #3 +
-F3 PR #4 with real adapter wiring).
+Date: 2026-12-15. Final check on `main` + `final-check` cleanup branch.
 
 ## Commands and output
 
@@ -10,70 +9,76 @@ F3 PR #4 with real adapter wiring).
 ```text
 > dotnet build NT106.R14.1-Lab06-Nhom4.slnx --nologo
 Build succeeded.
-    2 Warning(s)   (NU1903 SQLitePCLRaw.lib.e_sqlite3 2.1.11 vulnerability advisory)
+    0 Warning(s)
     0 Error(s)
 ```
 
 Projects: root WinForms client, `Server/Server.csproj`, `Shared/Shared.csproj`,
-`tests/ClientCore.Tests`, `tests/NT106.R14.1-Lab06-Nhom4.Tests`.
+`tests/ClientCore.Tests`, `tests/NT106.R14.1-Lab06-Nhom4.Tests`,
+`tests/Server.Tests`. `Microsoft.Data.Sqlite` upgraded to 10.0.13 (removed
+NU1903 SQLitePCLRaw warning).
 
 ### Tests
 
 ```text
 > dotnet test NT106.R14.1-Lab06-Nhom4.slnx --no-build --nologo
-Passed!  - Failed:     0, Passed:    55, Skipped:     0, Total:    55, Duration: 21 s - ClientCore.Tests.dll (net10.0)
-Passed!  - Failed:     0, Passed:    17, Skipped:     0, Total:    17, Duration: 741 ms - NT106.R14.1-Lab06-Nhom4.Tests.dll (net10.0)
+Passed!  - Failed: 0, Passed: 55, Skipped: 0, Total: 55 - ClientCore.Tests.dll
+Passed!  - Failed: 0, Passed: 16, Skipped: 0, Total: 16 - NT106.R14.1-Lab06-Nhom4.Tests.dll
+Passed!  - Failed: 0, Passed:  3, Skipped: 0, Total:  3 - Server.Tests.dll
+Total: 74 passed, 0 failed.
 ```
 
-### End-to-end server smoke (real TCP server + SQLite)
+### End-to-end integration test evidence (`tests/Server.Tests`)
 
-Started `Server/bin/Debug/net10.0/Server.dll 9123 <temp>.db` on `0.0.0.0`,
-connected one raw TCP client, sent PING, SYNC_ALL_REQ, TX_INVENTORY `-5` for
-`SKU-100`:
-
-```text
-PONG={"type":"PONG","payload":{}}
-SNAPSHOT={"type":"SYNC_ALL_RES","payload":{"products":[{"sku":"SKU-100","name":"But bi","qty":50,"version":1},{"sku":"SKU-200","name":"Vo o li","qty":100,"version":1},{"sku":"SKU-300","name":"Thuoc ke","qty":30,"version":1}]}}
-ACK={"type":"ACK","payload":{"tx_id":"11111111-1111-1111-1111-111111111111","status":"OK"}}
-BROADCAST={"type":"BROADCAST_UPDATE","payload":{"sku":"SKU-100","name":"But bi","qty":45,"version":1}}
-```
+- `RealServerAndTwoClients_D1D3D4_FullFlow`: starts real `TcpServer` +
+  `InventoryService` + SQLite on loopback, connects two real `SyncEngine`
+  clients (A/B): D1 -5 propagates to 45; A offline -5 (40), B online -3 (42),
+  reconnect A -> 37 on A, B, SQLite (D3); offline rename vs online rename ->
+  `CONFLICT_NAME`, outbox cleared, server truth adopted, `ConflictLog` row
+  written, KeepLocal re-enqueue wins with version 3 (D4).
+- `Repository_AppliesDeltasIdempotently_AndLogsRenameConflicts`: 20 D5 receipts
+  applied once, resends return `DUPLICATE`, DB Transaction count 20; stale
+  rename conflict writes `ConflictLog`; valid rename increments version.
+- `AdapterMockMode_ConnectSellRenameAndDispose`: F3 adapter
+  `SyncEngineInventoryClientService` drives real `SyncEngine`; connect, sell
+  -5, queue drain, rename, version broadcast.
+- Earlier raw TCP smoke also verified `PONG`, seeded `SYNC_ALL_RES`, `ACK OK`,
+  `BROADCAST_UPDATE qty=45` from the standalone server binary.
 
 ### Constraint checks
 
 - Production `Client/*.cs` and `Server/**/*.cs`: no `127.0.0.1`, `localhost`,
   SignalR, gRPC, WebSocket, or RPC codegen references.
-- Server binds `IPAddress.Any` / `0.0.0.0` with configurable port (default 9000).
+- Server binds `IPAddress.Any` / `0.0.0.0` with configurable port (default 9000);
+  SQLite real database with `Transactions.tx_id` primary key.
 - Client config accepts LAN ServerIp, port, BranchId; no hardcoded localhost.
-- Owned `.cs`/`.md`/`.json` files under 500 lines (spot-checked after split;
-  `Client/TcpSyncClient.cs` 491 total lines, `Client/SyncEngine.cs` 466 total).
+- Dead `FormAddItem`/unsupported add-SKU UI removed; UI now exposes sell,
+  restock, view, rename, conflict resolution, status and sync log only.
+- Owned `.cs`/`.md`/`.json` files under 500 lines; `dotnet format --verify-no-changes`
+  exit 0.
 
-## Scenario coverage (client + server)
+## PDF requirement checklist
 
-| Scenario | Evidence |
+| Requirement | Status / evidence |
 | --- | --- |
-| D1 propagation | `D1_OnlineEdit_PropagatesToPeerWithinTwoSeconds` (client fake server, <2 s) |
-| D2 offline <5 s | `Heartbeat_WhenServerStopsResponding_RaisesOfflineWithinFiveSeconds` |
-| D3 deltas to 37 | `D3_OfflineDeltaAndPeerSale_ConvergeTo37OnClientsAndServer` |
-| D4 rename conflict | `D4_RenameConflict_RaisesOnNameConflict_AdoptsServerVersionAndLogs`; server `ConflictLog` + `CONFLICT_NAME`; F3 `FormConflict` dialog; audit log now includes UTC timestamp |
-| D5 mid-sync cuts | `D5_MidSyncCuts_RetrySameTxIds_AndApplyEachReceiptOnce` (20 receipts, 3 cuts) |
-| D6 cold start | `D6_ColdStart_DownloadsSnapshotPersistsAndRaisesProductsUpdated` |
-| D7 crash queue | `D7_PendingOutbox_SurvivesRestart_AndSyncsCompletely` |
-| FIFO/ACK | `FifoAck_DrainsOneAtATime_IgnoresWrongAck_AndPersistsFinalState` |
-| MockMode | `MockMode_SeedsDrainsOutboxAndStops_WithoutNetwork` |
-| F3 dialogs/forms | `tests/NT106.R14.1-Lab06-Nhom4.Tests` (17 tests: login validation, config roundtrip, conflict dialog, deltas/rename, background marshaling) |
+| WinForms C# .NET client | `Forms/FormLogin`, `FormMain`, `FormRenameItem`, `FormConflict`; 16 STA tests |
+| Server any language + real DB | C# server + SQLite (`Products`, `Transactions`, `ConflictLog`); repository + integration tests |
+| Raw TCP sockets only | `TcpSyncClient` + `Server/Network`; no forbidden frameworks |
+| Separate LAN machines / configurable IP, port, branch | `FormLogin` + `ClientConfigStore` + `config.json`; server binds `0.0.0.0`; docs in README/`docs/server.md` |
+| Offline sell/import/view | `TX_INVENTORY` signed deltas; local optimistic cache + durable outbox; UI sell/restock |
+| D1 propagation | Client test + real-server two-client integration test |
+| D2 offline <5 s | `Heartbeat_WhenServerStopsResponding_RaisesOfflineWithinFiveSeconds` (~3 s PONG timeout) |
+| D3 merge to 37 | Client test + real-server integration test (37 on A, B, SQLite) |
+| D4 rename conflict | `CONFLICT_NAME`, server `ConflictLog`, F3 `FormConflict` dialog, UTC audit log; integration test |
+| D5 mid-sync cuts | 20 receipts, same TxId retried, duplicate ACK final status, DB unique count 20 |
+| D6 cold client | `SYNC_ALL_REQ`/`SYNC_ALL_RES` bootstrap test |
+| D7 kill with queue | Atomic disk outbox, reload test with 5 pending receipts synced |
+| Commits from all members | `docs/TEAM_ASSIGNMENT.md` + git history (`mewkn18`, `huynhnamen`, `Coder-Blue`) |
+| No add-SKU dead UI | Removed `FormAddItem`, `btnAddItem`, `AddItemAsync`; protocol has no create-SKU message |
 
 ## Not run / known gaps
 
-- Physical multi-machine LAN demo D1-D7 (separate machines, network adapter
-  unplugged) not run in this environment; local raw TCP server smoke and
-  in-process fake-server integration tests were run instead.
-- WinForms Designer round trip not run.
-- `FormAddItem` remains in UI but server protocol has no create-SKU message;
-  `SyncEngineInventoryClientService.AddItemAsync` returns a Vietnamese
-  unsupported-feature message. Restock (`TX_INVENTORY` positive delta), sell,
-  view, rename, conflict resolution, and offline queue all work.
-- `SQLitePCLRaw.lib.e_sqlite3` 2.1.11 produces NuGet warning NU1903; upgrade
-  package version when network/time allows.
-- Process note: initial F2 tests were authored after implementation due to a
-  stalled tester agent; expanded suite later reproduced failing-before compile
-  errors against pre-implementation commit `30196cb`.
+- Physical multi-machine LAN demo D1-D7 (separate machines, unplugged adapter)
+  is a manual classroom step; local real-server and fake-server tests cover logic.
+- WinForms Designer round trip not run in this environment.
+- Assignment table is in `docs/TEAM_ASSIGNMENT.md`; submit/freeze after demo.

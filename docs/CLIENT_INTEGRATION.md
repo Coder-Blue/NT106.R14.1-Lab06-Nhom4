@@ -1,5 +1,10 @@
 # F3 UI integration guide (F2 client core)
 
+> Integrated state: F3 now talks to F2 through
+> `Services/SyncEngineInventoryClientService.cs` (`IInventoryClientService`);
+> `Program.cs` composes it. The snippets below remain the direct backend API
+> reference for future screens/tests.
+
 This guide shows how Member 3 (F3) wires the F2 client backend into
 `Form1.cs`. The backend lives in the `Client/` folder under namespace
 `NT106.R14._1_Lab06_Nhom4.Client`. Keep layout, copy, dialogs, and
