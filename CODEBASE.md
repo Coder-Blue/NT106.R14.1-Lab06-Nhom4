@@ -12,7 +12,7 @@ team-division specification.
     `SyncEngineInventoryClientService` (real F2 engine adapter), then opens
     `FormLogin` and `FormMain`.
   - `Forms/`: Designer-compatible WinForms screens (`FormLogin`, `FormMain`,
-    `FormRenameItem`, `FormConflict`, `FormAddItem`) with Vietnamese copy.
+    `FormRenameItem`, `FormConflict`) with Vietnamese copy.
   - `Models/` and `Services/`: UI presentation models, `IInventoryClientService`,
     `SyncEngineInventoryClientService`, and unified `ClientConfigStore` backed by
     F2 `ClientConfig`.
@@ -33,7 +33,10 @@ team-division specification.
   broadcast, client idle timeout. Run docs in `docs/server.md`.
 - `tests/ClientCore.Tests/`: 55 xUnit tests for F2 config, store, TCP client,
   sync engine, MockMode, D1/D3/D4/D5/D6/D7 client scenarios.
-- `tests/NT106.R14.1-Lab06-Nhom4.Tests/`: 17 STA WinForms/config tests for F3.
+- `tests/NT106.R14.1-Lab06-Nhom4.Tests/`: 16 STA WinForms/config tests for F3.
+- `tests/Server.Tests/`: 3 xUnit tests for SQLite repository idempotency/rename
+  conflict log + real TCP server with two real `SyncEngine` clients
+  (D1/D3/D4) + UI adapter MockMode integration.
 - `docs/adr/0001-client-sync-engine.md`: F2 contract and D3/D4 rules;
   `docs/CLIENT_INTEGRATION.md`: F3 wiring guide; `docs/VERIFICATION.md`:
   recorded command evidence; `docs/server.md`: server run/query guide.
@@ -50,7 +53,6 @@ team-division specification.
 - Outbox is durable on disk before UI success; stock merges as signed deltas;
   rename conflicts surface via `CONFLICT_NAME` and explicit F3 dialog, never
   silently overwritten.
-- Known follow-ups: `FormAddItem` remains in UI but the server protocol has no
-  create-SKU message, so the adapter returns a Vietnamese unsupported message;
-  `SQLitePCLRaw.lib.e_sqlite3` 2.1.11 has a NuGet vulnerability warning to
-  upgrade when convenient.
+- Unsupported add-SKU UI/dead code was removed; `Microsoft.Data.Sqlite` is
+  upgraded to 10.0.13 (clean build, no NU1903 warning). Team assignment table:
+  `docs/TEAM_ASSIGNMENT.md`.

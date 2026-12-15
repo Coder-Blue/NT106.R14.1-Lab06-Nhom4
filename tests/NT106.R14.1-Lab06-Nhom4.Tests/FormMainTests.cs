@@ -43,16 +43,12 @@ public sealed class FormMainTests
             form.PerformLayout();
             var lblConnectionStatus = FindControl<Label>(form, "lblConnectionStatus");
             var lblQueueCount = FindControl<Label>(form, "lblQueueCount");
-            var btnRename = FindControl<Button>(form, "btnRename");
-            var btnAddItem = FindControl<Button>(form, "btnAddItem");
-
             Assert.True(lblConnectionStatus.Right < lblQueueCount.Left);
-            Assert.True(btnRename.Right < btnAddItem.Left);
         });
     }
 
     [Fact]
-    public void FormMain_ActionButtonsEnableOnlyWhenRowSelected_AddItemAlwaysEnabled()
+    public void FormMain_ActionButtonsEnableOnlyWhenRowSelected()
     {
         StaTestRunner.Run(() =>
         {
@@ -70,7 +66,6 @@ public sealed class FormMainTests
             var btnSell = FindControl<Button>(form, "btnSell");
             var btnRestock = FindControl<Button>(form, "btnRestock");
             var btnRename = FindControl<Button>(form, "btnRename");
-            var btnAddItem = FindControl<Button>(form, "btnAddItem");
 
             dgv.ClearSelection();
             Application.DoEvents();
@@ -78,7 +73,6 @@ public sealed class FormMainTests
             Assert.False(btnSell.Enabled);
             Assert.False(btnRestock.Enabled);
             Assert.False(btnRename.Enabled);
-            Assert.True(btnAddItem.Enabled);
 
             dgv.Rows[0].Selected = true;
             dgv.CurrentCell = dgv.Rows[0].Cells[0];
@@ -87,7 +81,6 @@ public sealed class FormMainTests
             Assert.True(btnSell.Enabled);
             Assert.True(btnRestock.Enabled);
             Assert.True(btnRename.Enabled);
-            Assert.True(btnAddItem.Enabled);
 
             form.Close();
         });
@@ -229,7 +222,7 @@ public sealed class FormMainTests
     }
 
     [Fact]
-    public void FormMain_RenameAndAddItem_SendBaseVersionAndUpdateGrid()
+    public void FormMain_RenameSendsBaseVersionAndUpdatesGrid()
     {
         StaTestRunner.RunAsync(async () =>
         {
@@ -252,12 +245,6 @@ public sealed class FormMainTests
             Assert.Single(service.SubmittedRenames);
             Assert.Equal(("SKU-100", "But bi xanh", 3), service.SubmittedRenames[0]);
             Assert.Equal("But bi xanh", dgv.Rows[0].Cells[1].Value?.ToString());
-
-            await form.AddNewItemAsync("SKU-300", "Tay chi", 15);
-
-            Assert.Single(service.SubmittedNewItems);
-            Assert.Equal(("SKU-300", "Tay chi", 15), service.SubmittedNewItems[0]);
-            Assert.Equal(2, dgv.Rows.Count);
 
             form.Close();
         });
@@ -307,7 +294,6 @@ public sealed class FormMainTests
             [
                 new FormLogin(),
                 new FormMain(),
-                new FormAddItem(),
                 new FormRenameItem(),
                 new FormConflict()
             ];

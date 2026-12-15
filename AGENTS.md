@@ -24,9 +24,10 @@ specification.
   `docs/adr/0001-client-sync-engine.md` and `docs/CLIENT_INTEGRATION.md`.
 - F1 server exists in `Server/` with SQLite persistence and shared protocol in
   `Shared/`, binding `0.0.0.0:9000`; `docs/server.md` records run steps.
-- F3 WinForms tests live in `tests/NT106.R14.1-Lab06-Nhom4.Tests/` (17 tests).
+- F3 WinForms tests live in `tests/NT106.R14.1-Lab06-Nhom4.Tests/` (16 tests);
+  server/integration tests live in `tests/Server.Tests/` (3 tests).
 - Physical multi-machine LAN demo remains a manual acceptance step; see
-  `docs/VERIFICATION.md` for recorded local smoke evidence and known gaps.
+  `docs/VERIFICATION.md` for recorded real-server/two-client evidence and gaps.
 - `GOAL.md` defines the binding protocol and LAN deployment spec: newline
   delimited UTF-8 JSON frames, server binding `0.0.0.0:9000`, configurable
   client server IP/port/BranchId, message types, and team division F1-F3.

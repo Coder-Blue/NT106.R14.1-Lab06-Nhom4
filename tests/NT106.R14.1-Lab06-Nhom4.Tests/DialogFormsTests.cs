@@ -83,29 +83,6 @@ public sealed class DialogFormsTests
     }
 
     [Fact]
-    public void FormAddItem_ValidatesRequiredFields_AndCapturesValues()
-    {
-        StaTestRunner.Run(() =>
-        {
-            using var form = new FormAddItem();
-            string? shownError = null;
-            form.ErrorDialogOverride = (message, _) => shownError = message;
-
-            Assert.False(form.TryValidateAndAccept());
-            Assert.NotNull(shownError);
-
-            FindControl<TextBox>(form, "txtSku").Text = "SKU-200";
-            FindControl<TextBox>(form, "txtItemName").Text = "Vo ghi chep";
-            FindControl<NumericUpDown>(form, "numInitialQuantity").Value = 25;
-
-            Assert.True(form.TryValidateAndAccept());
-            Assert.Equal("SKU-200", form.Sku);
-            Assert.Equal("Vo ghi chep", form.ItemName);
-            Assert.Equal(25, form.InitialQuantity);
-        });
-    }
-
-    [Fact]
     public void FormRenameItem_PrefillsCurrentName_AndRejectsUnchangedName()
     {
         StaTestRunner.Run(() =>

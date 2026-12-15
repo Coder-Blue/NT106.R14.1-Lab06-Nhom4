@@ -81,14 +81,6 @@ public sealed class SyncEngineInventoryClientService : IInventoryClientService
         return Task.CompletedTask;
     }
 
-    public Task AddItemAsync(string sku, string name, int initialQuantity, CancellationToken cancellationToken = default)
-    {
-        _ = sku;
-        _ = name;
-        _ = initialQuantity;
-        throw new NotSupportedException("Thêm mặt hàng mới chưa được giao thức đồng bộ hỗ trợ. Hãy nhập thêm hàng cho mặt hàng có sẵn.");
-    }
-
     public Task ResolveNameConflictAsync(NameConflictResolution resolution, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(resolution);

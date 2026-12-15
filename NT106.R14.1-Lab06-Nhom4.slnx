@@ -4,4 +4,5 @@
   <Project Path="Shared/Shared.csproj" />
   <Project Path="tests/ClientCore.Tests/ClientCore.Tests.csproj" />
   <Project Path="tests/NT106.R14.1-Lab06-Nhom4.Tests/NT106.R14.1-Lab06-Nhom4.Tests.csproj" />
+  <Project Path="tests/Server.Tests/Server.Tests.csproj" />
 </Solution>

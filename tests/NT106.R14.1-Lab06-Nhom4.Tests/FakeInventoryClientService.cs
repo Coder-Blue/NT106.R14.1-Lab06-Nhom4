@@ -21,8 +21,6 @@ internal sealed class FakeInventoryClientService : IInventoryClientService
 
     public List<(string Sku, string NewName, int BaseVersion)> SubmittedRenames { get; } = [];
 
-    public List<(string Sku, string Name, int InitialQuantity)> SubmittedNewItems { get; } = [];
-
     public List<NameConflictResolution> SubmittedConflictResolutions { get; } = [];
 
     public event EventHandler<InventoryUpdatedEventArgs>? InventoryChanged;
@@ -96,14 +94,6 @@ internal sealed class FakeInventoryClientService : IInventoryClientService
             };
         }
 
-        InventoryChanged?.Invoke(this, new InventoryUpdatedEventArgs(_items.ToList()));
-        return Task.CompletedTask;
-    }
-
-    public Task AddItemAsync(string sku, string name, int initialQuantity, CancellationToken cancellationToken = default)
-    {
-        SubmittedNewItems.Add((sku, name, initialQuantity));
-        _items.Add(new InventoryItem(sku, name, initialQuantity, 1, DateTimeOffset.Now));
         InventoryChanged?.Invoke(this, new InventoryUpdatedEventArgs(_items.ToList()));
         return Task.CompletedTask;
     }
