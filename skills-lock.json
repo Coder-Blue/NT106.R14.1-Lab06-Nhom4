@@ -1,5 +1,12 @@
 {
   "skills": {
+    "caveman": {
+      "commit": "c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97",
+      "computedHash": "b51af74aacdadbc3c2d6bb79f05db58dc521854b87f7ffabd48faf286a81ed31",
+      "skillPath": "skills/caveman/SKILL.md",
+      "source": "JuliusBrussee/caveman",
+      "sourceType": "github"
+    },
     "codebase-design": {
       "commit": "665a2d04a818b88e57e5f535f958794134857c25",
       "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
@@ -19,6 +26,13 @@
       "computedHash": "daf0b5b2d142d9c385fed2b69a72dcb96f4979ce93d8660c2c218fbad779aa33",
       "skillPath": "skills/modern-csharp/SKILL.md",
       "source": "codewithmukesh/dotnet-agent-kit",
+      "sourceType": "github"
+    },
+    "ponytail": {
+      "commit": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+      "computedHash": "56d72677aca02689ac89bd48734e8c19b40ab86716d1257eaf5f1238b43cda6b",
+      "skillPath": "skills/ponytail/SKILL.md",
+      "source": "DietrichGebert/ponytail",
       "sourceType": "github"
     },
     "winforms-expert": {
