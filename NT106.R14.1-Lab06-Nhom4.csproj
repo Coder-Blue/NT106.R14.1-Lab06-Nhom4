@@ -7,6 +7,12 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Server and Shared are separate projects inside this folder; keep their files out of the client. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Server/**;Shared/**</DefaultItemExcludes>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="Shared\Shared.csproj" />
+  </ItemGroup>
 
 </Project>
