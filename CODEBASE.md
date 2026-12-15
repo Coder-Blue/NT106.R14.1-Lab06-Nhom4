@@ -7,14 +7,33 @@ this file records the implementation.
 
 ## Current state
 
-- Root project `NT106.R14.1-Lab06-Nhom4.csproj` is a minimal .NET 10 WinForms
-  template targeting `net10.0-windows`:
+- Root project `NT106.R14.1-Lab06-Nhom4.csproj` targets `net10.0-windows`:
   - `Program.cs` configures WinForms and runs `Form1`.
-  - `Form1.cs`, `Form1.Designer.cs`, and `Form1.resx` are the default empty
-    form.
-  - `NT106.R14.1-Lab06-Nhom4.slnx` is the solution file.
-- No inventory feature, local persistent store, TCP protocol, sync engine,
-  server, database, or test project exists yet.
+  - `Form1.cs`, `Form1.Designer.cs`, and `Form1.resx` remain the default empty
+    form; F3 has not wired the UI yet.
+  - `NT106.R14.1-Lab06-Nhom4.slnx` references the root project and
+    `tests/ClientCore.Tests/ClientCore.Tests.csproj`.
+- F2 client backend exists in `Client/` under namespace
+  `NT106.R14._1_Lab06_Nhom4.Client`:
+  - `Models.cs`: `ClientConfig`, `Product`, `OutboxItem`, `TcpEnvelope`,
+    `NameConflict`, protocol constants and wire payloads.
+  - `LocalStore.cs`: atomic `products.json` and FIFO `outbox.json` persistence
+    with locked state and `AppDomain.CurrentDomain.BaseDirectory` default.
+  - `TcpSyncClient.cs`: raw TCP `TcpClient`, line-delimited UTF-8 without BOM,
+    2 s connect timeout, 1.5 s PING heartbeat, 3 s PONG timeout, 2 s reconnect,
+    malformed/oversized frame rejection.
+  - `SyncEngine.cs` plus `SyncEngine.Messages.cs` and `SyncEngine.Events.cs`:
+    optimistic local updates, durable enqueue, FIFO ACK flush with retry of the
+    same `TxId`, snapshot/bootstrap, broadcast handling, `CONFLICT_NAME` event,
+    ordered event dispatch, and `MockMode`.
+- `tests/ClientCore.Tests/` is an xUnit project (55 tests) covering config,
+  local store, TCP framing/timing/reconnect/malformed frames, FIFO ACK,
+  mid-sync cuts, D1/D3 delta merge to 37, D4 conflict, D6 bootstrap, D7 disk
+  reload, MockMode, and non-blocking event handlers.
+- `docs/adr/0001-client-sync-engine.md` records the F2 contract and published
+  D3/D4 rules; `docs/CLIENT_INTEGRATION.md` is the F3 wiring guide;
+  `docs/VERIFICATION.md` records commands and output.
+- Server, real database, and end-to-end LAN demo do not exist yet.
 - `.editorconfig` sets UTF-8, CRLF line endings, C# formatting, and 2-space
   indentation for project and solution files.
 - `.gitignore` excludes PDFs, Visual Studio build output, and local Graphify

@@ -12,9 +12,11 @@ every managed package. Use `npx skills list` to inspect the live set,
 
 | Skill                          | Source                            | Use                                                       |
 | ------------------------------ | --------------------------------- | --------------------------------------------------------- |
+| `caveman`                      | `juliusbrussee/caveman`           | terse replies that keep technical facts                   |
 | `codebase-design`              | `mattpocock/skills`               | deep-module vocabulary and interface design               |
 | `improve-codebase-architecture` | `mattpocock/skills`              | find deepening opportunities and refactor seams           |
 | `modern-csharp`                | `codewithmukesh/dotnet-agent-kit` | .NET 10 and C# 14 language features                       |
+| `ponytail`                     | `dietrichgebert/ponytail`         | smallest complete change; busy-human readability          |
 | `winforms-expert`              | `dotnet/skills`                   | WinForms designer, layout, data binding, controls         |
 
 Graphify is installed separately in each runtime:

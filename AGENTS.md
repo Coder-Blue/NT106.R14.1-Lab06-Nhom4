@@ -14,10 +14,15 @@ specification.
 
 ## Current state
 
-- A minimal .NET 10 WinForms project at the repository root
-  (`NT106.R14.1-Lab06-Nhom4.csproj`, `Program.cs`, `Form1.cs`,
-  `Form1.Designer.cs`, `Form1.resx`). No inventory feature, server, database,
-  or test project exists yet.
+- Root .NET 10 WinForms project (`NT106.R14.1-Lab06-Nhom4.csproj`,
+  `Program.cs`, `Form1.cs`, `Form1.Designer.cs`, `Form1.resx`) still holds the
+  default empty form; F3 UI wiring is pending.
+- F2 client backend exists in `Client/` (`Models.cs`, `LocalStore.cs`,
+  `TcpSyncClient.cs`, `SyncEngine.cs` plus partial files) behind namespace
+  `NT106.R14._1_Lab06_Nhom4.Client`, with xUnit coverage in
+  `tests/ClientCore.Tests/` (55 tests). Contract and F3 wiring guide live in
+  `docs/adr/0001-client-sync-engine.md` and `docs/CLIENT_INTEGRATION.md`.
+- Server, database, and end-to-end multi-machine demo remain pending.
 - `GOAL.md` defines the binding protocol and LAN deployment spec: newline
   delimited UTF-8 JSON frames, server binding `0.0.0.0:9000`, configurable
   client server IP/port/BranchId, message types, and team division F1-F3.
@@ -54,7 +59,7 @@ Run repository tooling from the root:
 | Run client              | `dotnet run --project NT106.R14.1-Lab06-Nhom4.csproj`          |
 | Format solution         | `dotnet format NT106.R14.1-Lab06-Nhom4.slnx`                   |
 | Verify formatting       | `dotnet format NT106.R14.1-Lab06-Nhom4.slnx --verify-no-changes` |
-| Test (once added)       | `dotnet test`                                                  |
+| Test                    | `dotnet test NT106.R14.1-Lab06-Nhom4.slnx`                     |
 | Refresh Graphify graph  | `graphify update .`                                            |
 | Query Graphify graph    | `graphify query "<question>"`                                  |
 
