@@ -7,63 +7,147 @@ namespace ClientCore.Tests;
 public sealed class ConfigAndModelsTests
 {
     [Fact]
-    public void Defaults_UsePort9000_AndNeverLoopback()
+    public void ProtocolMessageTypes_ExposeGoalWireValues()
     {
-        ClientConfig config = new();
+        Assert.Equal("PING", ProtocolMessageTypes.Ping);
+        Assert.Equal("PONG", ProtocolMessageTypes.Pong);
+        Assert.Equal("SYNC_ALL_REQ", ProtocolMessageTypes.SyncAllReq);
+        Assert.Equal("SYNC_ALL_RES", ProtocolMessageTypes.SyncAllRes);
+        Assert.Equal("TX_INVENTORY", ProtocolMessageTypes.TxInventory);
+        Assert.Equal("UPDATE_NAME", ProtocolMessageTypes.UpdateName);
+        Assert.Equal("ACK", ProtocolMessageTypes.Ack);
+        Assert.Equal("CONFLICT_NAME", ProtocolMessageTypes.ConflictName);
+        Assert.Equal("BROADCAST_UPDATE", ProtocolMessageTypes.BroadcastUpdate);
+    }
+
+    [Fact]
+    public void ClientConfig_Defaults_UsePort9000AndNonLoopbackServer()
+    {
+        var config = new ClientConfig();
         Assert.Equal(9000, config.ServerPort);
-        Assert.DoesNotContain("127.0.0.1", config.ServerIp);
-        Assert.DoesNotContain("localhost", config.ServerIp, StringComparison.OrdinalIgnoreCase);
+        Assert.NotNull(config.ServerIp);
+        Assert.False(config.ServerIp.Contains("127.0.0.1", StringComparison.OrdinalIgnoreCase));
+        Assert.False(config.ServerIp.Contains("localhost", StringComparison.OrdinalIgnoreCase));
+        Assert.NotNull(config.BranchId);
     }
 
     [Fact]
-    public void Validate_RejectsMissingServerPortOrBranch()
+    public void ClientConfig_Validate_AcceptsValidConfigAndPortBoundaries()
     {
-        Assert.Throws<ArgumentException>(() => new ClientConfig { ServerIp = "", BranchId = "BRANCH_A" }.Validate());
-        Assert.Throws<ArgumentException>(() => new ClientConfig { ServerIp = "192.168.1.10", ServerPort = 0, BranchId = "BRANCH_A" }.Validate());
-        Assert.Throws<ArgumentException>(() => new ClientConfig { ServerIp = "192.168.1.10", ServerPort = 70000, BranchId = "BRANCH_A" }.Validate());
-        Assert.Throws<ArgumentException>(() => new ClientConfig { ServerIp = "192.168.1.10", BranchId = " " }.Validate());
-    }
-
-    [Fact]
-    public void Config_SaveAndLoad_RoundTripsInConfigFile()
-    {
-        using TempDirectory temp = TestUtil.NewTempDirectory();
-        string path = Path.Combine(temp.Path, "config.json");
-        ClientConfig saved = new() { ServerIp = "192.168.1.100", ServerPort = 9001, BranchId = "BRANCH_B" };
-        saved.Save(path);
-
-        ClientConfig loaded = ClientConfig.Load(path);
-        Assert.Equal("192.168.1.100", loaded.ServerIp);
-        Assert.Equal(9001, loaded.ServerPort);
-        Assert.Equal("BRANCH_B", loaded.BranchId);
-        Assert.False(File.Exists(path + ".tmp"));
-    }
-
-    [Fact]
-    public void Config_LoadMissingFile_ReturnsDefaults_AndCorruptThrows()
-    {
-        using TempDirectory temp = TestUtil.NewTempDirectory();
-        string missing = Path.Combine(temp.Path, "missing.json");
-        ClientConfig config = ClientConfig.Load(missing);
-        Assert.Equal(9000, config.ServerPort);
-
-        string corrupt = Path.Combine(temp.Path, "config.json");
-        File.WriteAllText(corrupt, "{not-json");
-        Assert.Throws<InvalidDataException>(() => ClientConfig.Load(corrupt));
-    }
-
-    [Fact]
-    public void TcpEnvelope_SerializesTypeAndPayloadWireNames()
-    {
-        TcpEnvelope envelope = new("TX_INVENTORY", TestUtil.Json("""{"tx_id":"abc","delta":-5}"""));
-        string json = JsonSerializer.Serialize(envelope, new JsonSerializerOptions
+        foreach (int port in new[] { 1, 9000, 65535 })
         {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        });
+            var config = new ClientConfig { ServerIp = "192.168.1.100", ServerPort = port, BranchId = "BRANCH_A" };
+            config.Validate();
+        }
+    }
+
+    [Theory]
+    [InlineData("", 9000, "BRANCH_A")]
+    [InlineData("   ", 9000, "BRANCH_A")]
+    [InlineData("192.168.1.100", 0, "BRANCH_A")]
+    [InlineData("192.168.1.100", -1, "BRANCH_A")]
+    [InlineData("192.168.1.100", 65536, "BRANCH_A")]
+    [InlineData("192.168.1.100", 9000, "")]
+    [InlineData("192.168.1.100", 9000, "   ")]
+    public void ClientConfig_Validate_RejectsInvalidValues(string serverIp, int port, string branchId)
+    {
+        var config = new ClientConfig { ServerIp = serverIp, ServerPort = port, BranchId = branchId };
+        Assert.Throws<ArgumentException>(() => config.Validate());
+    }
+
+    [Fact]
+    public void ClientConfig_SaveAndLoad_RoundTripsValuesCreatesDirectoriesAndLeavesNoTempFiles()
+    {
+        using var temp = new TempDirectory();
+        string configPath = temp.Combine("nested", "dir", "config.json");
+        var original = new ClientConfig
+        {
+            ServerIp = "192.168.1.100",
+            ServerPort = 9123,
+            BranchId = "BRANCH_B",
+        };
+
+        original.Save(configPath);
+
+        Assert.True(File.Exists(configPath));
+        string[] tempFiles = Directory.GetFiles(Path.GetDirectoryName(configPath)!, "*.tmp");
+        Assert.Empty(tempFiles);
+        var loaded = ClientConfig.Load(configPath);
+        Assert.Equal("192.168.1.100", loaded.ServerIp);
+        Assert.Equal(9123, loaded.ServerPort);
+        Assert.Equal("BRANCH_B", loaded.BranchId);
+    }
+
+    [Fact]
+    public void ClientConfig_Load_WhenMissing_ReturnsDefaultConfig()
+    {
+        using var temp = new TempDirectory();
+        string configPath = temp.Combine("missing.json");
+
+        var loaded = ClientConfig.Load(configPath);
+
+        Assert.Equal(9000, loaded.ServerPort);
+        Assert.NotNull(loaded.ServerIp);
+        Assert.False(loaded.ServerIp.Contains("127.0.0.1", StringComparison.OrdinalIgnoreCase));
+        Assert.False(loaded.ServerIp.Contains("localhost", StringComparison.OrdinalIgnoreCase));
+        Assert.NotNull(loaded.BranchId);
+        Assert.False(File.Exists(configPath));
+    }
+
+    [Fact]
+    public void ClientConfig_Load_WhenCorruptJson_ThrowsInvalidDataException()
+    {
+        using var temp = new TempDirectory();
+        string configPath = temp.Combine("config.json");
+        File.WriteAllText(configPath, "{ not valid json");
+
+        Assert.Throws<InvalidDataException>(() => ClientConfig.Load(configPath));
+    }
+
+    [Fact]
+    public void TcpEnvelope_SerializesAsSingleLineEnvelopeWithLowercaseTypeAndPayload()
+    {
+        JsonElement payload = TestData.ParseJson("{\"tx_id\":\"abc\",\"status\":\"OK\"}");
+        var envelope = new TcpEnvelope(ProtocolMessageTypes.Ack, payload);
+
+        string json = JsonSerializer.Serialize(envelope);
+
+        Assert.DoesNotContain("\n", json);
+        Assert.DoesNotContain("\r", json);
         using JsonDocument document = JsonDocument.Parse(json);
-        Assert.Equal("TX_INVENTORY", document.RootElement.GetProperty("type").GetString());
-        Assert.Equal("abc", document.RootElement.GetProperty("payload").GetProperty("tx_id").GetString());
-        Assert.Equal(-5, document.RootElement.GetProperty("payload").GetProperty("delta").GetInt32());
-        Assert.DoesNotContain('\n', json);
+        JsonElement root = document.RootElement;
+        Assert.Equal("ACK", root.GetProperty("type").GetString());
+        Assert.Equal("abc", root.GetProperty("payload").GetProperty("tx_id").GetString());
+        Assert.Equal("OK", root.GetProperty("payload").GetProperty("status").GetString());
+        Assert.Equal(2, root.EnumerateObject().Count());
+        Assert.False(root.TryGetProperty("Type", out _));
+        Assert.False(root.TryGetProperty("Payload", out _));
+        Assert.Equal(ProtocolMessageTypes.Ack, envelope.Type);
+        Assert.Equal("abc", envelope.Payload.GetProperty("tx_id").GetString());
+    }
+
+    [Fact]
+    public void Records_ExposeDocumentedProperties()
+    {
+        var product = new Product("SKU-100", "But bi", 50, 1);
+        Assert.Equal("SKU-100", product.Sku);
+        Assert.Equal("But bi", product.Name);
+        Assert.Equal(50, product.Qty);
+        Assert.Equal(1, product.Version);
+        Assert.Equal(new Product("SKU-100", "But bi", 50, 1), product);
+
+        DateTimeOffset createdAt = DateTimeOffset.UtcNow;
+        var item = new OutboxItem("tx-1", ProtocolMessageTypes.TxInventory, "{\"delta\":-5}", createdAt);
+        Assert.Equal("tx-1", item.TxId);
+        Assert.Equal(ProtocolMessageTypes.TxInventory, item.Type);
+        Assert.Equal("{\"delta\":-5}", item.PayloadJson);
+        Assert.Equal(createdAt, item.CreatedAt);
+
+        var conflict = new NameConflict("tx-2", "SKU-100", "But bi xanh", "But bi xanh Thien Long", 2);
+        Assert.Equal("tx-2", conflict.TxId);
+        Assert.Equal("SKU-100", conflict.Sku);
+        Assert.Equal("But bi xanh", conflict.LocalName);
+        Assert.Equal("But bi xanh Thien Long", conflict.ServerName);
+        Assert.Equal(2, conflict.ServerVersion);
     }
 }

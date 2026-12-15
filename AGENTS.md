@@ -20,7 +20,7 @@ specification.
 - F2 client backend exists in `Client/` (`Models.cs`, `LocalStore.cs`,
   `TcpSyncClient.cs`, `SyncEngine.cs` plus partial files) behind namespace
   `NT106.R14._1_Lab06_Nhom4.Client`, with xUnit coverage in
-  `tests/ClientCore.Tests/` (27 tests). Contract and F3 wiring guide live in
+  `tests/ClientCore.Tests/` (55 tests). Contract and F3 wiring guide live in
   `docs/adr/0001-client-sync-engine.md` and `docs/CLIENT_INTEGRATION.md`.
 - Server, database, and end-to-end multi-machine demo remain pending.
 - `GOAL.md` defines the binding protocol and LAN deployment spec: newline

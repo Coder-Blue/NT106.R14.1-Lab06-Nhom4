@@ -26,9 +26,10 @@ this file records the implementation.
     optimistic local updates, durable enqueue, FIFO ACK flush with retry of the
     same `TxId`, snapshot/bootstrap, broadcast handling, `CONFLICT_NAME` event,
     ordered event dispatch, and `MockMode`.
-- `tests/ClientCore.Tests/` is an xUnit project covering config, local store,
-  TCP framing/timing/reconnect, FIFO ACK, mid-sync cuts, D3 delta merge to 37,
-  D4 conflict, D6 bootstrap, D7 disk reload, and MockMode.
+- `tests/ClientCore.Tests/` is an xUnit project (55 tests) covering config,
+  local store, TCP framing/timing/reconnect/malformed frames, FIFO ACK,
+  mid-sync cuts, D1/D3 delta merge to 37, D4 conflict, D6 bootstrap, D7 disk
+  reload, MockMode, and non-blocking event handlers.
 - `docs/adr/0001-client-sync-engine.md` records the F2 contract and published
   D3/D4 rules; `docs/CLIENT_INTEGRATION.md` is the F3 wiring guide;
   `docs/VERIFICATION.md` records commands and output.

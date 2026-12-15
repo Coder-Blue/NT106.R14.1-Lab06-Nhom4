@@ -24,7 +24,7 @@ Build succeeded.
 > dotnet test NT106.R14.1-Lab06-Nhom4.slnx --nologo
   NT106.R14.1-Lab06-Nhom4 -> ...\bin\Debug\net10.0-windows\NT106.R14.1-Lab06-Nhom4.dll
   ClientCore.Tests -> ...\tests\ClientCore.Tests\bin\Debug\net10.0-windows\ClientCore.Tests.dll
-Passed!  - Failed:     0, Passed:    27, Skipped:     0, Total:    27, Duration: 7 s - ClientCore.Tests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    55, Skipped:     0, Total:    55, Duration: 21 s - ClientCore.Tests.dll (net10.0)
 ```
 
 ### Formatting
@@ -57,8 +57,8 @@ FORMAT_EXIT=0
 
 | Scenario | Automated test evidence |
 | --- | --- |
-| D1 propagation | `SyncEngineTests.BroadcastUpdate_UpdatesLocalProductAndLogsAck` |
-| D2 offline detection | `TcpSyncClientTests.OfflineDetection_FiresWithinFiveSeconds_WhenNoPongArrives`, `Connects_SendsPingLine_SendsEnvelope_AndStopsCleanly`, `Reconnects_AutomaticallyAfterServerClosesConnection` |
+| D1 propagation | `SyncEngineTests.BroadcastUpdate_UpdatesLocalProductAndLogsAck`, D1 propagation test in `SyncEngineScenariosTests` |
+| D2 offline detection | `TcpSyncClientTests.OfflineDetection_FiresWithinFiveSeconds_WhenNoPongArrives`, PING framing, reconnect, malformed/oversized frame tests |
 | D3 deltas to 37 | `SyncEngineScenariosTests.D3_ConcurrentOfflineAndOnlineDeltas_ConvergeTo37` (45 - 5 - 3 = 37 on both clients and simulated server) |
 | D4 rename conflict | `SyncEngineTests.RenameConflict_RemovesOutbox_UpdatesServerTruth_RaisesConflictAndLogs` plus `docs/CLIENT_INTEGRATION.md` dialog rule |
 | D5 mid-sync cuts | `SyncEngineScenariosTests.MidSyncCuts_RetrySameTxIds_ExactlyOnceEffect_NoDuplicates` (20 unique receipts, 3 dropped connections, same TxId retried, no lost/duplicate effect) |
@@ -77,6 +77,9 @@ FORMAT_EXIT=0
 - WinForms runtime UI and Visual Studio Designer round trip: F2 adds no UI
   screens or controls; only formatting-only namespace normalization touched
   `Form1.cs` and `Program.cs`.
-- Process note: test files were authored after the implementation files because
-  the delegated tester agent did not deliver before the deadline; the test
-  suite passing after implementation is the recorded evidence here.
+- Process note: initial test files were authored after implementation because
+  the delegated tester agent did not deliver before the deadline. The tester
+  agent later expanded the suite to 55 tests and reproduced the failing-before
+  compile errors (missing `Client` namespace) by running the expanded tests in
+  a detached copy of pre-implementation commit `30196cb`. Residual process gap:
+  original implementation commit preceded initial test authoring.

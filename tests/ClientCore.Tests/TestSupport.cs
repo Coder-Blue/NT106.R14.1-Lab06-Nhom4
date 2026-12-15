@@ -1,296 +1,245 @@
-using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using NT106.R14._1_Lab06_Nhom4.Client;
+using Xunit;
+using Xunit.Sdk;
+
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
 
 namespace ClientCore.Tests;
 
-public static class TestUtil
+public sealed class TempDirectory : IDisposable
 {
-    private static readonly JsonSerializerOptions WireOptions = CreateWireOptions();
+    public string Path { get; }
 
-    public static JsonElement Json(string raw) => JsonDocument.Parse(raw).RootElement.Clone();
-
-    public static JsonElement EmptyObject() => JsonSerializer.SerializeToElement(new Dictionary<string, object>());
-
-    public static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 6000)
+    public TempDirectory()
     {
-        Stopwatch stopwatch = Stopwatch.StartNew();
-        while (!condition())
-        {
-            if (stopwatch.ElapsedMilliseconds > timeoutMs)
-            {
-                throw new TimeoutException($"Condition not met within {timeoutMs} ms.");
-            }
+        Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "NT106-Lab06-Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path);
+    }
 
-            await Task.Delay(20);
+    public string Combine(params string[] parts)
+    {
+        string[] all = [Path, .. parts];
+        return System.IO.Path.Combine(all);
+    }
+
+    public void Dispose()
+    {
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            try
+            {
+                if (Directory.Exists(Path))
+                {
+                    Directory.Delete(Path, recursive: true);
+                }
+                return;
+            }
+            catch (IOException)
+            {
+                Thread.Sleep(50);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Thread.Sleep(50);
+            }
+        }
+    }
+}
+
+public static class TestWait
+{
+    public static async Task<T> AwaitAsync<T>(Task<T> task, TimeSpan timeout, string because)
+    {
+        try
+        {
+            return await task.WaitAsync(timeout).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            throw new XunitException($"Timed out after {timeout.TotalMilliseconds:F0} ms waiting for: {because}");
         }
     }
 
-    public static int UnusedLoopbackPort()
+    public static async Task AwaitAsync(Task task, TimeSpan timeout, string because)
     {
-        TcpListener listener = new(IPAddress.Loopback, 0);
+        try
+        {
+            await task.WaitAsync(timeout).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            throw new XunitException($"Timed out after {timeout.TotalMilliseconds:F0} ms waiting for: {because}");
+        }
+    }
+
+    public static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout, string because)
+    {
+        DateTime deadline = DateTime.UtcNow + timeout;
+        while (true)
+        {
+            if (condition())
+            {
+                return;
+            }
+            if (DateTime.UtcNow >= deadline)
+            {
+                throw new XunitException($"Timed out after {timeout.TotalMilliseconds:F0} ms waiting for: {because}");
+            }
+            await Task.Delay(20).ConfigureAwait(false);
+        }
+    }
+
+    public static async Task<TcpEnvelope?> TryWaitForEnvelopeAsync(FakeSyncServer server, Func<TcpEnvelope, bool> predicate, TimeSpan timeout)
+    {
+        DateTime deadline = DateTime.UtcNow + timeout;
+        while (true)
+        {
+            TimeSpan remaining = deadline - DateTime.UtcNow;
+            if (remaining <= TimeSpan.Zero)
+            {
+                return null;
+            }
+            bool available;
+            using (var cts = new CancellationTokenSource(remaining))
+            {
+                try
+                {
+                    available = await server.WaitForReceivedAsync(cts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return null;
+                }
+            }
+            if (!available)
+            {
+                return null;
+            }
+            while (server.TryReadReceived(out TcpEnvelope? envelope) && envelope is not null)
+            {
+                if (predicate(envelope))
+                {
+                    return envelope;
+                }
+            }
+        }
+    }
+
+    public static async Task<TcpEnvelope> WaitForEnvelopeAsync(FakeSyncServer server, Func<TcpEnvelope, bool> predicate, TimeSpan timeout, string because)
+    {
+        TcpEnvelope? envelope = await TryWaitForEnvelopeAsync(server, predicate, timeout).ConfigureAwait(false);
+        if (envelope is null)
+        {
+            string seen = string.Join(", ", server.AllEnvelopes.Select(e => e.Type));
+            string error = server.LastError is null ? string.Empty : $" Server error: {server.LastError.Message}";
+            throw new XunitException($"Timed out after {timeout.TotalMilliseconds:F0} ms waiting for envelope: {because}. Seen: [{seen}].{error}");
+        }
+        return envelope;
+    }
+
+    public static async Task<string?> TryWaitForRawLineAsync(FakeSyncServer server, Func<string, bool> predicate, TimeSpan timeout)
+    {
+        DateTime deadline = DateTime.UtcNow + timeout;
+        while (true)
+        {
+            TimeSpan remaining = deadline - DateTime.UtcNow;
+            if (remaining <= TimeSpan.Zero)
+            {
+                return null;
+            }
+            bool available;
+            using (var cts = new CancellationTokenSource(remaining))
+            {
+                try
+                {
+                    available = await server.WaitForRawLineAsync(cts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return null;
+                }
+            }
+            if (!available)
+            {
+                return null;
+            }
+            while (server.TryReadRawLine(out string? line) && line is not null)
+            {
+                if (predicate(line))
+                {
+                    return line;
+                }
+            }
+        }
+    }
+
+    public static async Task<string> WaitForRawLineAsync(FakeSyncServer server, Func<string, bool> predicate, TimeSpan timeout, string because)
+    {
+        string? line = await TryWaitForRawLineAsync(server, predicate, timeout).ConfigureAwait(false);
+        if (line is null)
+        {
+            string seen = string.Join(" | ", server.AllRawLines);
+            throw new XunitException($"Timed out after {timeout.TotalMilliseconds:F0} ms waiting for raw line: {because}. Seen: [{seen}]");
+        }
+        return line;
+    }
+}
+
+public static class TestData
+{
+    public static TaskCompletionSource<T> CreateTcs<T>() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public static ClientConfig ConfigFor(int port, string branchId = "BRANCH_A", string? serverIp = null)
+    {
+        return new ClientConfig
+        {
+            ServerIp = serverIp ?? IPAddress.Loopback.ToString(),
+            ServerPort = port,
+            BranchId = branchId,
+        };
+    }
+
+    public static int GetUnusedLoopbackPort()
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         int port = ((IPEndPoint)listener.LocalEndpoint).Port;
         listener.Stop();
         return port;
     }
 
-    public static TempDirectory NewTempDirectory() => new();
-
-    private static JsonSerializerOptions CreateWireOptions() =>
-        new()
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            PropertyNameCaseInsensitive = true,
-            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        };
-}
-
-public sealed class TempDirectory : IDisposable
-{
-    public TempDirectory()
+    public static JsonElement ParseJson(string json)
     {
-        Path = System.IO.Path.Combine(
-            System.IO.Path.GetTempPath(),
-            "nt106-f2-tests-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path);
+        using JsonDocument document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
     }
 
-    public string Path { get; }
-
-    public void Dispose()
+    public static TcpEnvelope Envelope(string type, string payloadJson = "{}")
     {
-        try
-        {
-            Directory.Delete(Path, recursive: true);
-        }
-        catch
-        {
-        }
-    }
-}
-
-public sealed class FakeSyncServer : IAsyncDisposable
-{
-    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
-    private static readonly JsonSerializerOptions WireOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
-
-    private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
-    private readonly CancellationTokenSource _cts = new();
-    private readonly Task _acceptTask;
-    private readonly object _gate = new();
-    private readonly List<FakeConnection> _connections = [];
-    private readonly ConcurrentQueue<TcpEnvelope> _received = new();
-    private readonly ConcurrentQueue<string> _rawLines = new();
-
-    public FakeSyncServer()
-    {
-        _listener.Start();
-        _acceptTask = Task.Run(AcceptLoopAsync);
+        return new TcpEnvelope(type, ParseJson(payloadJson));
     }
 
-    public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
-
-    public bool AutoPong { get; set; } = true;
-
-    public Func<TcpEnvelope, FakeConnection, Task>? OnEnvelope { get; set; }
-
-    public IReadOnlyList<TcpEnvelope> Received => [.. _received];
-
-    public IReadOnlyList<string> RawLines => [.. _rawLines];
-
-    public FakeConnection? Latest
+    public static string ProductJson(Product product)
     {
-        get
+        return JsonSerializer.Serialize(new
         {
-            lock (_gate)
-            {
-                return _connections.Count > 0 ? _connections[^1] : null;
-            }
-        }
+            sku = product.Sku,
+            name = product.Name,
+            qty = product.Qty,
+            version = product.Version,
+        });
     }
 
-    public IReadOnlyList<FakeConnection> Connections
+    public static IReadOnlyList<Product> CopyProducts(IEnumerable<Product> products)
     {
-        get
-        {
-            lock (_gate)
-            {
-                return [.. _connections];
-            }
-        }
+        return products.ToArray();
     }
 
-    public async Task BroadcastAsync(TcpEnvelope envelope)
+    public static OutboxItem NewOutboxItem(string? txId = null, string type = "TX_INVENTORY", string payloadJson = "{\"delta\":-1}")
     {
-        foreach (FakeConnection connection in Connections)
-        {
-            try
-            {
-                await connection.SendAsync(envelope);
-            }
-            catch
-            {
-            }
-        }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        _cts.Cancel();
-        _listener.Stop();
-        foreach (FakeConnection connection in Connections)
-        {
-            connection.Close();
-        }
-
-        try
-        {
-            await _acceptTask;
-        }
-        catch
-        {
-        }
-
-        _cts.Dispose();
-    }
-
-    private async Task AcceptLoopAsync()
-    {
-        try
-        {
-            while (!_cts.IsCancellationRequested)
-            {
-                TcpClient client = await _listener.AcceptTcpClientAsync(_cts.Token);
-                FakeConnection connection = new(client);
-                lock (_gate)
-                {
-                    _connections.Add(connection);
-                }
-
-                _ = Task.Run(() => ReadLoopAsync(connection));
-            }
-        }
-        catch
-        {
-        }
-    }
-
-    private async Task ReadLoopAsync(FakeConnection connection)
-    {
-        try
-        {
-            while (!_cts.IsCancellationRequested)
-            {
-                string? line = await connection.Reader.ReadLineAsync(_cts.Token);
-                if (line is null)
-                {
-                    break;
-                }
-
-                _rawLines.Enqueue(line);
-                TcpEnvelope? envelope;
-                try
-                {
-                    envelope = JsonSerializer.Deserialize<TcpEnvelope>(line, WireOptions);
-                }
-                catch (JsonException)
-                {
-                    break;
-                }
-
-                if (envelope is null)
-                {
-                    break;
-                }
-
-                _received.Enqueue(envelope);
-                if (envelope.Type == ProtocolMessageTypes.Ping)
-                {
-                    if (AutoPong)
-                    {
-                        await connection.SendAsync(
-                            new TcpEnvelope(ProtocolMessageTypes.Pong, TestUtil.EmptyObject()));
-                    }
-
-                    continue;
-                }
-
-                if (OnEnvelope is not null)
-                {
-                    await OnEnvelope(envelope, connection);
-                }
-            }
-        }
-        catch
-        {
-        }
-        finally
-        {
-            connection.Close();
-        }
-    }
-}
-
-public sealed class FakeConnection
-{
-    private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
-    private static readonly JsonSerializerOptions WireOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
-
-    private readonly TcpClient _client;
-    private readonly StreamWriter _writer;
-    private readonly SemaphoreSlim _sendGate = new(1, 1);
-
-    public FakeConnection(TcpClient client)
-    {
-        _client = client;
-        NetworkStream stream = client.GetStream();
-        Reader = new StreamReader(stream, Utf8NoBom, false, 4096, true);
-        _writer = new StreamWriter(stream, Utf8NoBom, 4096, true) { NewLine = "\n", AutoFlush = false };
-    }
-
-    public StreamReader Reader { get; }
-
-    public Task SendAsync(TcpEnvelope envelope) =>
-        SendRawAsync(JsonSerializer.Serialize(envelope, WireOptions));
-
-    public async Task SendRawAsync(string line)
-    {
-        await _sendGate.WaitAsync();
-        try
-        {
-            await _writer.WriteAsync(line + "\n");
-            await _writer.FlushAsync();
-        }
-        finally
-        {
-            _sendGate.Release();
-        }
-    }
-
-    public void Close()
-    {
-        try
-        {
-            _client.Close();
-        }
-        catch
-        {
-        }
+        return new OutboxItem(txId ?? Guid.NewGuid().ToString(), type, payloadJson, DateTimeOffset.UtcNow);
     }
 }
