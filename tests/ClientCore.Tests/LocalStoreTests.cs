@@ -31,18 +31,13 @@ public sealed class LocalStoreTests
     }
 
     [Fact]
-    public void EmptyFiles_AreTreatedAsEmptyCollections()
+    public void EmptyExistingFiles_ThrowInsteadOfSilentlyLosingState()
     {
         using var temp = new TempDirectory();
         File.WriteAllText(temp.Combine("products.json"), string.Empty);
         File.WriteAllText(temp.Combine("outbox.json"), string.Empty);
 
-        var store = new LocalStore(temp.Path);
-
-        Assert.Empty(store.GetProducts());
-        Assert.Empty(store.GetOutbox());
-        Assert.Equal(0, store.OutboxCount);
-        Assert.Null(store.PeekOutbox());
+        Assert.Throws<InvalidDataException>(() => new LocalStore(temp.Path));
     }
 
     [Fact]

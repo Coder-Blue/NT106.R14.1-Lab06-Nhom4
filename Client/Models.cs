@@ -75,7 +75,7 @@ public sealed class ClientConfig
         string json = File.ReadAllText(path);
         if (string.IsNullOrWhiteSpace(json))
         {
-            return new ClientConfig();
+            throw new InvalidDataException($"Config file '{path}' is empty.");
         }
 
         try

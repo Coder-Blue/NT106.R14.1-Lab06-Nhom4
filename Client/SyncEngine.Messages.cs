@@ -116,6 +116,13 @@ public sealed partial class SyncEngine
             return;
         }
 
+        bool isFinalStatus = payload.Status is "OK" or "DUPLICATE" or "REJECTED";
+        if (!isFinalStatus)
+        {
+            RaiseLog($"ACK {payload.TxId} has non-final status={payload.Status}; keeping outbox item.");
+            return;
+        }
+
         bool removed;
         lock (_stateGate)
         {
@@ -171,8 +178,8 @@ public sealed partial class SyncEngine
             payload.ServerVersion);
         CompletePendingAck(payload.TxId, AckOutcome.Conflict);
         RaiseLog(
-            $"CONFLICT_NAME {payload.Sku} tx={payload.TxId} local='{localName}' server='{serverName}' " +
-            $"version={payload.ServerVersion} removed={removed}.");
+            $"[{DateTimeOffset.UtcNow:O}] CONFLICT_NAME {payload.Sku} tx={payload.TxId} " +
+            $"local='{localName}' server='{serverName}' version={payload.ServerVersion} removed={removed}.");
         if (productUpdated)
         {
             DispatchEvent(OnProductsUpdated, snapshot, nameof(OnProductsUpdated));

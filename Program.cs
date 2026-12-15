@@ -1,16 +1,25 @@
+using NT106.R14._1_Lab06_Nhom4.Forms;
+using NT106.R14._1_Lab06_Nhom4.Services;
+
 namespace NT106.R14._1_Lab06_Nhom4;
 
 internal static class Program
 {
-    /// <summary>
-    ///  The main entry point for the application.
-    /// </summary>
     [STAThread]
-    static void Main()
+    private static void Main()
     {
-        // To customize application configuration such as set high DPI settings or default font,
-        // see https://aka.ms/applicationconfiguration.
         ApplicationConfiguration.Initialize();
-        Application.Run(new Form1());
+
+        var configStore = new ClientConfigStore();
+        using IInventoryClientService inventoryService = new SyncEngineInventoryClientService();
+
+        using var loginForm = new FormLogin(inventoryService, configStore);
+        if (loginForm.ShowDialog() != DialogResult.OK)
+        {
+            return;
+        }
+
+        using var mainForm = new FormMain(inventoryService);
+        Application.Run(mainForm);
     }
 }
