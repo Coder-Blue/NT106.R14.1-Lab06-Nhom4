@@ -1,0 +1,33 @@
+{
+  "skills": {
+    "codebase-design": {
+      "commit": "665a2d04a818b88e57e5f535f958794134857c25",
+      "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
+      "skillPath": "skills/engineering/codebase-design/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "improve-codebase-architecture": {
+      "commit": "665a2d04a818b88e57e5f535f958794134857c25",
+      "computedHash": "ba3c687d1f7e318ce14494332edac52d2ee8acc79ed5026b2772ee2fbc4212d3",
+      "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "modern-csharp": {
+      "commit": "8a45240877e59bba6420a6d03992f5893d52ccfd",
+      "computedHash": "daf0b5b2d142d9c385fed2b69a72dcb96f4979ce93d8660c2c218fbad779aa33",
+      "skillPath": "skills/modern-csharp/SKILL.md",
+      "source": "codewithmukesh/dotnet-agent-kit",
+      "sourceType": "github"
+    },
+    "winforms-expert": {
+      "commit": "cc7c2a0edeeaf723c76201d5fc7e2156146f305b",
+      "computedHash": "6b8c4f95aab3fc29cece1de1da75f5c67dd24ba031b12d543f47e07fc5f65239",
+      "skillPath": "plugins/dotnet-winforms/skills/winforms-expert/SKILL.md",
+      "source": "dotnet/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

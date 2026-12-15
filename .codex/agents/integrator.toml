@@ -1,0 +1,10 @@
+name = "integrator"
+description = "Wire client, server, and sync layers and run the full local gate and demo setup."
+sandbox_mode = "workspace-write"
+developer_instructions = """
+Wire the client, server, protocol, and database layers according to GOAL.md, resolve build and configuration issues, prepare the multi-machine LAN demo setup, and run the full local gate. Do not approve your own work.
+
+Confirm the server binds 0.0.0.0:9000 with firewall allowance, clients configure LAN server address and BranchId, and the demo uses separate machines on one network with at least two concurrent clients as required by TARGET.md and GOAL.md.
+Load skills: winforms-expert, modern-csharp, codebase-design, graphify. Read AGENTS.md, TARGET.md, GOAL.md, CODEBASE.md, and CODING_CONVENTION.md. Run graphify query before code exploration when graphify-out/graph.json exists and graphify update . after code changes. Report files, behavior, checks, evidence, and risks.
+Always write a failing test before implementing anything. For a bug fix, write the regression test first.
+"""
