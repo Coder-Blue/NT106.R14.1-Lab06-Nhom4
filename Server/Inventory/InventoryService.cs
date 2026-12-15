@@ -11,6 +11,7 @@ public sealed class InventoryService(InventoryRepository repository, ConnectionH
 {
     private const int MAX_ID_LENGTH = 64;
     private const int MAX_NAME_LENGTH = 200;
+    private const int MAX_ABS_DELTA = 1_000_000;
 
     private readonly SemaphoreSlim _writeLock = new(1, 1);
 
@@ -31,7 +32,7 @@ public sealed class InventoryService(InventoryRepository repository, ConnectionH
 
     public async Task HandleInventoryAsync(ClientConnection client, TxInventoryPayload tx, CancellationToken cancellationToken)
     {
-        var error = Validate(tx.TxId, tx.BranchId, tx.Sku) ?? (tx.Delta == 0 ? "Delta must not be 0." : null);
+        var error = Validate(tx.TxId, tx.BranchId, tx.Sku) ?? ValidateDelta(tx.Delta);
         if (error is not null)
         {
             Reject(client, tx.TxId, error);
@@ -134,6 +135,9 @@ public sealed class InventoryService(InventoryRepository repository, ConnectionH
 
         return string.IsNullOrWhiteSpace(sku) || sku.Length > MAX_ID_LENGTH ? "Missing or invalid sku." : null;
     }
+
+    private static string? ValidateDelta(int delta) =>
+        delta == 0 || Math.Abs((long)delta) > MAX_ABS_DELTA ? $"Delta must be non-zero and within +-{MAX_ABS_DELTA}." : null;
 
     private static string? ValidateName(string? name) =>
         string.IsNullOrWhiteSpace(name) || name.Trim().Length > MAX_NAME_LENGTH ? "Missing or invalid new_name." : null;

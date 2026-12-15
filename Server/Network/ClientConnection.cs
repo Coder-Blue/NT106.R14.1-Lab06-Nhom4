@@ -21,7 +21,7 @@ public sealed class ClientConnection : IAsyncDisposable
         _tcpClient = tcpClient;
         _tcpClient.NoDelay = true;
         _stream = tcpClient.GetStream();
-        Name = tcpClient.Client.RemoteEndPoint?.ToString() ?? Id.ToString();
+        Name = TryGetRemoteName(tcpClient) ?? Id.ToString();
     }
 
     public Guid Id { get; } = Guid.NewGuid();
@@ -58,6 +58,18 @@ public sealed class ClientConnection : IAsyncDisposable
         _lifetime.Dispose();
     }
 
+    private static string? TryGetRemoteName(TcpClient tcpClient)
+    {
+        try
+        {
+            return tcpClient.Client.RemoteEndPoint?.ToString();
+        }
+        catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+        {
+            return null;
+        }
+    }
+
     private async Task ReadLoopAsync(
         Func<ClientConnection, Envelope, CancellationToken, Task> dispatchAsync,
         TimeSpan idleTimeout,
@@ -75,9 +87,13 @@ public sealed class ClientConnection : IAsyncDisposable
                 {
                     line = await reader.ReadFrameAsync(idle.Token);
                 }
-                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                catch (OperationCanceledException)
                 {
-                    ServerLog.Warn($"{Name}: no data for {idleTimeout.TotalSeconds:0}s, closing");
+                    if (!cancellationToken.IsCancellationRequested)
+                    {
+                        ServerLog.Warn($"{Name}: no data for {idleTimeout.TotalSeconds:0}s, closing");
+                    }
+
                     return;
                 }
                 catch (Exception ex) when (ex is IOException or SocketException or InvalidDataException)

@@ -30,7 +30,19 @@ public sealed class TcpServer(int port, ConnectionHub hub, MessageRouter router,
     // Each client runs on its own task, so a slow snapshot for one client never blocks the others.
     private async Task HandleClientAsync(TcpClient tcpClient, CancellationToken cancellationToken)
     {
-        await using var client = new ClientConnection(tcpClient);
+        ClientConnection client;
+        try
+        {
+            client = new ClientConnection(tcpClient);
+        }
+        catch (Exception ex) when (ex is SocketException or InvalidOperationException or ObjectDisposedException)
+        {
+            ServerLog.Warn($"Connection dropped during accept: {ex.Message}");
+            tcpClient.Dispose();
+            return;
+        }
+
+        await using var ownedClient = client;
         hub.Add(client);
         ServerLog.Info($"{client.Name}: connected ({hub.Count} online)");
         try
