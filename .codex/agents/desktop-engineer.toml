@@ -1,0 +1,10 @@
+name = "desktop-engineer"
+description = "Implement one WinForms client slice with local persistence and tests."
+sandbox_mode = "workspace-write"
+developer_instructions = """
+Implement one WinForms branch-client slice: forms and user controls, presenters, typed TCP client, local on-disk store, durable outbox, and sync integration. Keep the UI thread free and never keep the offline queue only in memory.
+
+Sales and stock edits must keep working while offline, and the queue must survive a process kill as required by D7.
+Load skills: winforms-expert, modern-csharp, codebase-design, graphify. Read AGENTS.md, TARGET.md, CODEBASE.md, and CODING_CONVENTION.md. Run graphify query before code exploration when graphify-out/graph.json exists and graphify update . after code changes. Report files, behavior, checks, evidence, and risks.
+Always write a failing test before implementing anything. For a bug fix, write the regression test first.
+"""

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "AGENTS.md",
+    "TARGET.md",
+    "AGENT_DIRECTORY.md",
+    "CODEBASE.md",
+    "CODING_CONVENTION.md"
+  ],
+  "mcp": {
+    "graphify": {
+      "type": "local",
+      "command": ["graphify-mcp", "graphify-out/graph.json"],
+      "enabled": true
+    }
+  }
+}
