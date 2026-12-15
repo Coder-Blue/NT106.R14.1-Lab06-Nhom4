@@ -1,5 +1,8 @@
 # SKILL.md
 
+The binding protocol, LAN deployment, and team-division rules live in
+`GOAL.md`. The assignment brief is in `TARGET.md`.
+
 The managed skill set is installed in `.agents/skills/`, which is the shared
 project path for OpenCode, Codex, and Antigravity. `skills-lock.json` pins
 every managed package. Use `npx skills list` to inspect the live set,

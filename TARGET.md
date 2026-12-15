@@ -1,8 +1,10 @@
 # TARGET.md
 
 This file records the assignment brief extracted from `DeA - LTMCB.pdf`
-(NT106.R14.1, Lab 06, De A - Offline inventory). It is not a description of
-what is implemented. `CODEBASE.md` records the code that exists.
+(NT106.R14.1, Lab 06, De A - Offline inventory). `GOAL.md` records the group's
+binding technical specification derived from this brief: protocol, LAN
+deployment, message types, and team division. It is not a description of what
+is implemented. `CODEBASE.md` records the code that exists.
 
 Source extraction used:
 

@@ -26,7 +26,8 @@
 - `async void` is allowed only for event handlers. Everything else returns
   `Task` or `ValueTask` and accepts a `CancellationToken`.
 - Never block the UI thread with `.Result`, `.Wait()`, or `Thread.Sleep`. Use
-  `Control.InvokeAsync` or `Progress<T>` for UI-thread continuations.
+  thread-safe UI dispatch such as `Control.InvokeAsync` (preferred) or
+  `Control.Invoke`, or `Progress<T>` for UI-thread continuations.
 - Dispose controls, timers, sockets, cancellation sources, and subscriptions.
   WinForms does not garbage-collect native handles for you.
 - Keep forms presentational. Stock arithmetic, receipt creation, sync, and
@@ -42,14 +43,23 @@
 
 - Implement the protocol directly on TCP sockets. Never add SignalR, gRPC,
   built-in WebSocket, or RPC code-generation libraries.
-- Use explicit message framing with a bounded frame size and a protocol
-  version plus discriminated message type. Validate every inbound frame.
+- Follow the `GOAL.md` wire protocol: every message is a single-line UTF-8 JSON
+  envelope `{"type":"...","payload":{...}}` terminated by `\n`. Read sockets
+  into line-buffered frames and reject oversized or malformed frames.
+- Message types are fixed by `GOAL.md`: `PING`/`PONG`, `SYNC_ALL_REQ`/
+  `SYNC_ALL_RES`, `TX_INVENTORY`, `UPDATE_NAME`, `ACK`, `CONFLICT_NAME`, and
+  `BROADCAST_UPDATE`.
+- Use signed `delta` integers in `TX_INVENTORY`, never absolute stock values.
+  `UPDATE_NAME` carries `base_version`; a mismatch returns `CONFLICT_NAME`.
+- The server binds `0.0.0.0` on a configurable port (default 9000), never
+  `127.0.0.1`. The client configures server LAN IPv4, port, and unique
+  `BranchId` via `config.json` or the UI and never hardcodes localhost.
 - Never trust client-supplied identity, stock totals, or membership without
   validating it on the server.
 - All network and sync work runs asynchronously with cancellation and
   reconnect backoff. A dead connection must not freeze the UI.
-- Detect a network loss within 5 seconds using heartbeat, send timeout, or
-  equivalent liveness checks. Reconnect automatically.
+- Detect network loss within 5 seconds using the `PING`/`PONG` heartbeat and
+  timeouts. Reconnect automatically.
 
 ### Offline queue and idempotency
 
@@ -57,20 +67,21 @@
   and idempotency key before it is acknowledged to the user.
 - Persist pending operations to disk before returning success to the UI. The
   queue must survive a process kill (Task Manager) and a mid-sync network cut.
-- Track delivery state on disk. A receipt is not marked synced until the server
-  confirms it.
-- The server deduplicates by operation or receipt id with a unique constraint
-  or transaction, so retries return the same result and never create
-  duplicates.
+- Track delivery state on disk. Flush the outbox in FIFO order and mark an
+  item synced only after an `ACK` with matching `tx_id`.
+- The server deduplicates by `tx_id` with a unique constraint or transaction
+  (`Transactions.tx_id` primary key), so retries return `ACK` with the same
+  result and never create duplicates.
 
 ### Conflict and merge rules
 
 - Stock changes travel as signed delta operations, not absolute overwrite
   values, so concurrent offline decrements compose (45 - 5 - 3 = 37).
 - Concurrent field edits that cannot merge mechanically (for example the D4
-  rename conflict) must be detected. Either show a choice dialog to the user or
-  apply a documented published rule and write an audit trace. Never silently
-  pick one side with no record.
+  rename conflict) must be detected. The server returns `CONFLICT_NAME` when
+  `UPDATE_NAME` has a stale `base_version`. Either show a choice dialog to the
+  user or apply a documented published rule and write an audit trace. Never
+  silently pick one side with no record.
 - The published conflict rules live in `CODING_CONVENTION.md`, `CODEBASE.md`,
   or an ADR and are explained during the demo.
 - The server is the source of truth for committed state. Live updates reach

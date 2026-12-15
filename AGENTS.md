@@ -5,9 +5,12 @@ multi-branch retail desktop app that keeps selling while disconnected and
 reconciles stock with a central server over raw TCP sockets.
 
 The repository is the source of truth for the implementation. `TARGET.md`
-records the assignment brief extracted from `DeA - LTMCB.pdf`. `CODEBASE.md`
-describes what exists today. When they disagree, fix the code or write an ADR;
-do not quietly rewrite the brief.
+records the assignment brief extracted from `DeA - LTMCB.pdf`. `GOAL.md`
+records the group's binding technical specification: LAN deployment, the
+newline-delimited JSON TCP protocol, message types, team division F1-F3, and
+D1-D7 acceptance criteria. `CODEBASE.md` describes what exists today. When they
+disagree, fix the code or write an ADR; do not quietly rewrite the brief or
+specification.
 
 ## Current state
 
@@ -15,6 +18,9 @@ do not quietly rewrite the brief.
   (`NT106.R14.1-Lab06-Nhom4.csproj`, `Program.cs`, `Form1.cs`,
   `Form1.Designer.cs`, `Form1.resx`). No inventory feature, server, database,
   or test project exists yet.
+- `GOAL.md` defines the binding protocol and LAN deployment spec: newline
+  delimited UTF-8 JSON frames, server binding `0.0.0.0:9000`, configurable
+  client server IP/port/BranchId, message types, and team division F1-F3.
 - Managed skills live in `.agents/skills/` and are pinned in `skills-lock.json`.
 - Multi-agent definitions, runtime configs, and Graphify wiring are installed.
 
@@ -23,8 +29,13 @@ do not quietly rewrite the brief.
 - Client: .NET 10, C# 14, Windows Forms. This is mandatory.
 - Server: language is open per the brief, but it MUST use a real database and
   is decided with the architect in an ADR.
-- Transport: custom protocol over raw TCP sockets only. Never add SignalR,
-  gRPC, built-in WebSocket, or RPC code-generation libraries.
+- Transport: custom protocol over raw TCP sockets only. Every message is a
+  single-line UTF-8 JSON envelope (`{"type":"...","payload":{...}}`) terminated
+  by `\n` per `GOAL.md`. Never add SignalR, gRPC, built-in WebSocket, or RPC
+  code-generation libraries.
+- LAN deployment: the server binds `0.0.0.0` on a configurable port (default
+  9000), never `127.0.0.1`. The client never hardcodes `127.0.0.1`; it accepts
+  server LAN IPv4, port, and unique `BranchId` via `config.json` or the UI.
 - Client storage: durable on-disk local state and outbox. The pending queue
   must survive a process kill (scenario D7).
 - Server storage: a real database with transactions and uniqueness
@@ -56,10 +67,14 @@ in `CODEBASE.md` or `docs/adr/`. Keep these boundaries:
   and free of sockets, UI controls, and database handles.
 - The WinForms client renders state and delegates rules to application or
   presenter layers.
-- The sync layer owns protocol framing, reconnection, presence, the durable
+- The sync layer owns the newline-delimited JSON codec (`PING`/`PONG`,
+  `SYNC_ALL_REQ`/`SYNC_ALL_RES`, `TX_INVENTORY`, `UPDATE_NAME`, `ACK`,
+  `CONFLICT_NAME`, `BROADCAST_UPDATE`), reconnection, presence, the durable
   outbox, idempotency keys, and conflict resolution.
 - The server owns authoritative state, validates every inbound frame, and
-  persists committed effects to the real database.
+  persists committed effects to the real database (`Products`, `Transactions`
+  with `tx_id` primary key for idempotency, delta math `qty = qty + delta`,
+  version check for renames, and broadcasts).
 - Dependency direction stays one-way: UI -> application -> domain, and
   infrastructure adapters depend inward.
 
@@ -85,8 +100,17 @@ in `CODEBASE.md` or `docs/adr/`. Keep these boundaries:
   a network cut; online edits propagate to peers within 2 seconds; reconnects
   happen automatically with backoff.
 - **Raw TCP only.** No SignalR, gRPC, WebSocket libraries, or RPC codegen.
+  Follow the `GOAL.md` wire contract: single-line UTF-8 JSON per `\n` frame,
+  signed `delta` in `TX_INVENTORY`, `base_version` in `UPDATE_NAME`, and
+  `CONFLICT_NAME` on version mismatch.
+- **Real LAN deployment.** Server binds `0.0.0.0` on port 9000 by default;
+  client server address, port, and BranchId are configurable and never
+  hardcoded to localhost.
 - **Real database on the server.** The server never fakes persistence with
-  memory alone.
+  memory alone. `Transactions.tx_id` is the idempotency key and primary key.
+- **Team division F1-F3.** Follow the ownership split in `GOAL.md`: F1 backend
+  server and DB, F2 client core, disk persistence, and sync engine, F3 WinForms
+  UI and conflict resolution.
 - **Tests before implementation.** Always write a failing test before
   implementing anything. A bug fix starts with a regression test.
 - **Vietnamese user copy.** Every user-facing string is Vietnamese. Code,
@@ -104,7 +128,8 @@ in `CODEBASE.md` or `docs/adr/`. Keep these boundaries:
 ## Multi-agent workflow
 
 The canonical roster, ownership map, and dispatch template live in
-`AGENT_DIRECTORY.md`. The sequence is:
+`AGENT_DIRECTORY.md`. Every agent reads `AGENTS.md`, `TARGET.md`, `GOAL.md`,
+`CODEBASE.md`, and `CODING_CONVENTION.md` before changing code. The sequence is:
 
 ```text
 architecture -> implementation -> integration -> independent review -> merge

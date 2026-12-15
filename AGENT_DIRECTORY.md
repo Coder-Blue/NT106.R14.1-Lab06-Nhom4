@@ -9,15 +9,23 @@ shared runtimes (`.agents/agents`).
 
 | Role               | Owns                                                                                                                  | Must not                                                                          |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `architect`        | protocol contract, message schema, sync and conflict rules, data model, dependency order, issue slicing, ADRs         | write feature code before the contract is stable                                  |
-| `server-engineer`  | TCP listener, framed message handling, server domain rules, repositories, migrations, broadcasts, real database       | put business rules in socket handlers; use forbidden RPC/WebSocket frameworks; fake persistence with memory only |
-| `desktop-engineer` | WinForms forms and presenters, typed TCP client, local on-disk store, durable outbox, sync integration, xUnit tests   | block the UI thread; put rules in click handlers; keep the outbox only in memory  |
-| `sync-engineer`    | TCP protocol codec, reconnect and presence, operation log, disk outbox, idempotency keys, conflict resolution, initial snapshot sync | merge stock with absolute overwrites; resolve rename conflicts silently; trust unvalidated client data |
-| `ui-engineer`      | WinForms layout, accessibility, Vietnamese copy, online/offline status, receipt and inventory views, conflict dialog  | compute stock, sync, merge, or receipt rules in the view                          |
+| `architect`        | `GOAL.md` protocol contract, message schema, sync and conflict rules, data model, dependency order, issue slicing, ADRs | write feature code before the contract is stable                                  |
+| `server-engineer`  | multithreaded TCP listener on `0.0.0.0:9000`, newline JSON handling, `Products` and `Transactions` schema with `tx_id` PK, delta math, rename version checks, broadcasts, real database | put business rules in socket handlers; use forbidden RPC/WebSocket frameworks; bind to localhost or fake persistence with memory only |
+| `desktop-engineer` | WinForms forms and presenters, configurable LAN server IP/port/BranchId, typed TCP client, disk cache, durable FIFO outbox, sync integration, xUnit tests | block the UI thread; put rules in click handlers; hardcode `127.0.0.1`; keep the outbox only in memory |
+| `sync-engineer`    | newline-delimited JSON codec, reconnect and `PING`/`PONG` presence, operation log, disk outbox, idempotency keys, `CONFLICT_NAME` handling, initial snapshot sync | merge stock with absolute overwrites; resolve rename conflicts silently; trust unvalidated client data |
+| `ui-engineer`      | WinForms layout, accessibility, Vietnamese copy, Server IP/Branch inputs, DataGridView, online/offline status, transaction inputs, conflict dialog | compute stock, sync, merge, or receipt rules in the view |
 | `integrator`       | cross-layer wiring, build fixes, runtime config, multi-machine demo setup, full local gate                            | approve their own work                                                            |
 | `reviewer`         | independent audit against `TARGET.md` scenarios D1-D7, every gate, and the hard constraints                           | author the reviewed change; approve missing evidence                              |
 | `tester`           | xUnit tests, protocol fixtures, D1-D7 regression and integration tests, failure-path tests                            | weaken assertions to pass; test only the happy path                               |
 | `docs`             | AGENTS, TARGET, CODEBASE, CODING_CONVENTION, ADRs, README, task assignment table, verification record                 | claim evidence that was not run                                                    |
+
+Team division from `GOAL.md` maps onto the pool as follows:
+
+- F1 (backend server and DB) -> `server-engineer`.
+- F2 (client core, disk persistence, and sync engine) -> `sync-engineer` and
+  `desktop-engineer`.
+- F3 (WinForms UI and conflict resolution) -> `ui-engineer` and
+  `desktop-engineer`.
 
 ## Skills per role
 
@@ -81,15 +89,17 @@ Architecture -> Implementation -> Integration -> Independent review -> Merge
 
 ```text
 Role: <role>
-Read: AGENTS.md, TARGET.md, CODEBASE.md, CODING_CONVENTION.md
+Read: AGENTS.md, TARGET.md, GOAL.md, CODEBASE.md, CODING_CONVENTION.md
 Skills: <skills from the role table>
 Issue: <atomic outcome and scenario IDs D1-D7>
 Paths: <owned files>
-Constraints: raw TCP sockets only, real database on server, offline-first,
-  durable disk outbox, idempotent receipts, stock deltas not absolute overwrites,
-  rename conflicts surfaced or logged per published rule, test-first, no emojis,
-  files under 500 lines, Vietnamese UI copy, English code, no secrets,
-  idempotent transitions
+Constraints: raw TCP sockets only with GOAL.md newline-delimited UTF-8 JSON
+  envelopes, server binds 0.0.0.0:9000 configurable, client server IP/port/BranchId
+  configurable with no hardcoded localhost, real database on server,
+  Products/Transactions tx_id PK idempotency, offline-first, durable disk outbox,
+  stock deltas not absolute overwrites, rename conflicts surfaced via CONFLICT_NAME
+  or logged per published rule, test-first, no emojis, files under 500 lines,
+  Vietnamese UI copy, English code, no secrets, idempotent transitions
 Acceptance: <observable behavior and test names>
 Evidence: paste command output, test output, build result, database query
   output, and manual checks
@@ -98,10 +108,13 @@ Evidence: paste command output, test output, build result, database query
 ## Review rules
 
 - The reviewer is a different agent instance from the author.
-- The reviewer checks the diff against `TARGET.md`, not only against tests.
+- The reviewer checks the diff against `TARGET.md` and `GOAL.md`, not only
+  against tests.
 - The reviewer verifies the client is C# .NET WinForms, the server uses a real
-  database, and no SignalR, gRPC, built-in WebSocket, or RPC codegen library
-  was added.
+  database, the server binds `0.0.0.0:9000` (not localhost), the client never
+  hardcodes `127.0.0.1`, the wire protocol matches `GOAL.md` message types and
+  newline-delimited JSON framing, and no SignalR, gRPC, built-in WebSocket, or
+  RPC codegen library was added.
 - The reviewer walks through D1-D7: propagation timing, offline detection,
   stock merge to 37, rename conflict handling, mid-sync cut duplicate safety,
   fresh-client bootstrap, and durable queue after process kill.

@@ -5,7 +5,7 @@ mode: subagent
 
 # tester
 
-Own xUnit coverage, protocol fixtures, and regression tests for D1-D7, including duplicate prevention under mid-sync drops, durable queue after process kill, concurrent stock deltas, rename conflicts, and fresh-client snapshot sync. Test failure and refusal paths and never weaken an assertion to pass.
+Own xUnit coverage, GOAL.md protocol fixtures, and regression tests for D1-D7, including duplicate prevention under mid-sync drops (D5), durable queue after process kill (D7), concurrent stock deltas landing on 37 (D3), rename conflicts via CONFLICT_NAME (D4), offline detection timing (D2), and fresh-client snapshot sync (D6). Test failure and refusal paths and never weaken an assertion to pass.
 
 Every bug fix starts with a failing regression test that reproduces the scenario.
 
@@ -13,7 +13,7 @@ Every bug fix starts with a failing regression test that reproduces the scenario
 
 Load winforms-expert, modern-csharp, codebase-design, graphify before working. The routing table in AGENT_DIRECTORY.md and the usage notes in SKILL.md are authoritative.
 
-Read AGENTS.md, TARGET.md, CODEBASE.md, and CODING_CONVENTION.md before changing code. Run graphify query before code exploration when graphify-out/graph.json exists, and graphify update . after changing code.
+Read AGENTS.md, TARGET.md, GOAL.md, CODEBASE.md, and CODING_CONVENTION.md before changing code. Run graphify query before code exploration when graphify-out/graph.json exists, and graphify update . after changing code.
 
 ## Test-first
 

@@ -3,6 +3,7 @@
   "instructions": [
     "AGENTS.md",
     "TARGET.md",
+    "GOAL.md",
     "AGENT_DIRECTORY.md",
     "CODEBASE.md",
     "CODING_CONVENTION.md"
