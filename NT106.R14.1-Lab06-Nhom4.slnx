@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="NT106.R14.1-Lab06-Nhom4.csproj" />
+  <Project Path="Server/Server.csproj" />
+  <Project Path="Shared/Shared.csproj" />
   <Project Path="tests/ClientCore.Tests/ClientCore.Tests.csproj" />
 </Solution>
