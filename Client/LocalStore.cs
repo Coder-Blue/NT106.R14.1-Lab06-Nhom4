@@ -39,7 +39,7 @@ internal static class JsonFileStore
         string json = File.ReadAllText(path);
         if (string.IsNullOrWhiteSpace(json))
         {
-            return [];
+            throw new InvalidDataException($"File '{path}' is empty.");
         }
 
         try

@@ -54,25 +54,35 @@ public sealed class TcpSyncClient : IAsyncDisposable
         };
 
         CancellationTokenSource cts = new();
-        bool notifyOffline = false;
+        bool notifyOffline;
+        long generation;
         lock (_gate)
         {
             _generation++;
-            long generation = _generation;
+            generation = _generation;
             _lifetimeCts?.Cancel();
             _lifetimeCts = cts;
-            if (_isConnected)
+            notifyOffline = _isConnected;
+            if (notifyOffline)
             {
                 _isConnected = false;
-                notifyOffline = true;
             }
-
-            _loopTask = Task.Run(() => ConnectionLoopAsync(snapshot, generation, cts.Token));
         }
 
         if (notifyOffline)
         {
             Publish(OnConnectionStatusChanged, false, nameof(OnConnectionStatusChanged));
+        }
+
+        lock (_gate)
+        {
+            if (generation != _generation || !ReferenceEquals(_lifetimeCts, cts))
+            {
+                cts.Dispose();
+                return;
+            }
+
+            _loopTask = Task.Run(() => ConnectionLoopAsync(snapshot, generation, cts.Token));
         }
     }
 
@@ -81,11 +91,13 @@ public sealed class TcpSyncClient : IAsyncDisposable
         CancellationTokenSource? cts;
         Task? loop;
         Session? session;
+        long generation;
         lock (_gate)
         {
             cts = _lifetimeCts;
             loop = _loopTask;
             session = _session;
+            generation = _generation;
             _lifetimeCts = null;
             _loopTask = null;
             _session = null;
@@ -104,7 +116,7 @@ public sealed class TcpSyncClient : IAsyncDisposable
             }
         }
 
-        SetConnectedIfCurrent(false, Volatile.Read(ref _generation));
+        SetConnectedIfCurrent(false, generation);
         cts?.Dispose();
     }
 
@@ -149,11 +161,17 @@ public sealed class TcpSyncClient : IAsyncDisposable
             try
             {
                 TcpClient client = new();
-                using (CancellationTokenSource connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
+                try
                 {
+                    using CancellationTokenSource connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                     connectCts.CancelAfter(ConnectTimeout);
                     await client.ConnectAsync(config.ServerIp, config.ServerPort, connectCts.Token)
                         .ConfigureAwait(false);
+                }
+                catch
+                {
+                    client.Dispose();
+                    throw;
                 }
 
                 client.NoDelay = true;

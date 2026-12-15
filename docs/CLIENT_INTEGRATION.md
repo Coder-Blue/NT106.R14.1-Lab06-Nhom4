@@ -49,10 +49,10 @@ private void Form1_Load(object? sender, EventArgs e)
     RenderProducts(_syncEngine.GetProducts());
 }
 
-private void Form1_FormClosing(object? sender, FormClosingEventArgs e)
+private async void Form1_FormClosing(object? sender, FormClosingEventArgs e)
 {
-    _syncEngine.StopAsync().GetAwaiter().GetResult();
-    _syncEngine.Dispose();
+    await _syncEngine.StopAsync();
+
 }
 ```
 
@@ -128,7 +128,7 @@ private void btnStart_Click(object? sender, EventArgs e)
     }
     catch (ArgumentException ex)
     {
-        MessageBox.Show(ex.Message, "Cấu hình không hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        MessageBox.Show("Cấu hình máy chủ không hợp lệ. Vui lòng kiểm tra IP, cổng và mã chi nhánh.", "Cấu hình không hợp lệ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 }
 ```
@@ -163,7 +163,7 @@ private void btnSell_Click(object? sender, EventArgs e)
     }
     catch (Exception ex) when (ex is KeyNotFoundException or ArgumentException)
     {
-        MessageBox.Show(ex.Message, "Không thể bán", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        MessageBox.Show("Không thể bán mặt hàng đã chọn. Vui lòng thử lại.", "Không thể bán", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 }
 
